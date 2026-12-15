@@ -112,6 +112,22 @@
             <input id="habitTarget" name="target" type="number" min="1" max="9999" value="33" required>
           </label>
         </div>
+        <label class="form-label">Kategori masa
+          <select id="habitSession" name="session">
+            <option value="any">Bila-bila masa</option>
+            <option value="morning">Pagi</option>
+            <option value="noon">Tengah hari</option>
+            <option value="afternoon">Petang</option>
+            <option value="night">Malam</option>
+            <option value="custom">Waktu tertentu</option>
+          </select>
+        </label>
+        <label class="form-label" id="customTimeField" hidden>Waktu tepat
+          <input id="habitTime" name="time" type="time">
+        </label>
+        <label class="form-label color-choice">Warna amalan
+          <input id="habitColor" name="color" type="color" value="#6f9b7b" aria-label="Pilih warna amalan">
+        </label>
         <label class="form-label" id="readingField">Teks bacaan <span class="optional">(pilihan)</span>
           <textarea id="habitReading" name="reading" rows="5" placeholder="Tampal atau taip bacaan di sini"></textarea>
         </label>
