@@ -2,6 +2,8 @@
 
 App web ringkas untuk menyusun rutin amalan, membaca teks pilihan, mengira ulangan dan melihat rekod harian. App boleh dipasang pada skrin utama telefon dan digunakan tanpa talian selepas dibuka sekali.
 
+**Buka dan pasang app:** https://amerhakimii.github.io/amalan-harian/
+
 ## Cara guna
 
 1. Buka app dan gunakan **Tambah** untuk cipta, edit, padam atau susun amalan.
@@ -30,3 +32,4 @@ Pelayar web tidak boleh menjadualkan notifikasi setempat yang boleh diharap apab
 ## Privasi
 
 Tiada akaun atau pelayan digunakan. Data amalan kekal dalam storan pelayar pada peranti. Kosongkan data pelayar hanya selepas memuat turun salinan jika anda mahu menyimpan rekod.
+
