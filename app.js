@@ -28,6 +28,8 @@ function loadState() {
 let state = loadState();
 let editingId = null;
 let currentImages = [];
+let viewerImages = [];
+let viewerIndex = 0;
 let toastTimer;
 let deferredInstallPrompt = null;
 const MAX_READING_IMAGES = 8;
@@ -94,9 +96,10 @@ function renderHabits() {
     const done = count >= habit.target;
     const icon = habit.kind === 'reading' ? '۞' : '◌';
     const images = Array.isArray(habit.images) && habit.images.length ? habit.images : habit.image ? [habit.image] : [];
-    const imageMarkup = images.map((image, imageIndex) => `<img class="reading-image" src="${escapeHtml(image)}" alt="Gambar bacaan ${imageIndex + 1}: ${escapeHtml(habit.name)}">`).join('');
+    const imageMarkup = images.map((image, imageIndex) => `<button class="reading-image-open" data-action="view-image" data-id="${escapeHtml(habit.id)}" data-image-index="${imageIndex}" type="button" aria-label="Buka gambar ${imageIndex + 1} dengan paparan besar"><img class="reading-image" src="${escapeHtml(image)}" alt="Gambar bacaan ${imageIndex + 1}: ${escapeHtml(habit.name)}"></button>`).join('');
     const textMarkup = habit.reading ? `<p class="reading-text">${escapeHtml(habit.reading)}</p>` : '';
-    const reading = habit.kind === 'reading' && (habit.reading || images.length) ? `<button class="reading-toggle" data-action="reading" data-id="${escapeHtml(habit.id)}" type="button" aria-expanded="false">Buka bacaan <span aria-hidden="true">⌄</span></button><div class="reading-panel" data-reading="${escapeHtml(habit.id)}" hidden><div class="reading-image-list">${imageMarkup}</div>${textMarkup}</div>` : '';
+    const imageHint = images.length ? '<p class="image-viewer-hint">Tekan gambar untuk buka paparan besar.</p>' : '';
+    const reading = habit.kind === 'reading' && (habit.reading || images.length) ? `<button class="reading-toggle" data-action="reading" data-id="${escapeHtml(habit.id)}" type="button" aria-expanded="false">Buka bacaan <span aria-hidden="true">⌄</span></button><div class="reading-panel" data-reading="${escapeHtml(habit.id)}" hidden><div class="reading-image-list">${imageMarkup}</div>${imageHint}${textMarkup}</div>` : '';
     return `<article class="habit-card${done ? ' is-done' : ''}" data-habit="${escapeHtml(habit.id)}">
       <div class="habit-main"><div class="habit-icon" aria-hidden="true">${icon}</div><div class="habit-info"><h3 class="habit-title">${escapeHtml(habit.name)}</h3><p class="habit-meta">${habit.kind === 'reading' ? 'Bacaan' : 'Sasaran'} · ${habit.target} ${habit.kind === 'reading' ? 'kali' : 'kiraan'}</p>${reading}</div><div class="count-box"><strong>${count}</strong><span>/ ${habit.target}</span></div></div>
       <div class="habit-actions"><button class="count-button" data-action="increment" data-id="${escapeHtml(habit.id)}" type="button">${done ? '✓ Selesai · tambah kiraan' : habit.kind === 'reading' ? '✓ Tandakan selesai' : '＋ Tambah kiraan'}</button><button class="small-action" data-action="decrement" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Undur kiraan" ${count === 0 ? 'disabled' : ''}>−</button><button class="small-action" data-action="up" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Naikkan susunan" ${index === 0 ? 'disabled' : ''}>↑</button><button class="small-action" data-action="down" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Turunkan susunan" ${index === state.habits.length - 1 ? 'disabled' : ''}>↓</button><button class="small-action" data-action="edit" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Edit amalan">✎</button><button class="small-action" data-action="delete" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Padam amalan">×</button></div>
@@ -137,6 +140,40 @@ function openHabitDialog(habit = null) {
   $('#habitDialog').showModal();
   $('#habitName').focus();
 }
+
+function openImageViewer(habit, imageIndex) {
+  viewerImages = Array.isArray(habit.images) && habit.images.length ? [...habit.images] : habit.image ? [habit.image] : [];
+  if (!viewerImages.length) return;
+  viewerIndex = Math.max(0, Math.min(imageIndex, viewerImages.length - 1));
+  updateImageViewer();
+  $('#imageViewerDialog').showModal();
+}
+
+function updateImageViewer() {
+  $('#viewerImage').src = viewerImages[viewerIndex];
+  $('#viewerImage').alt = `Gambar bacaan ${viewerIndex + 1} daripada ${viewerImages.length}`;
+  $('#imageViewerCount').textContent = `${viewerIndex + 1} / ${viewerImages.length}`;
+  $('#previousImage').disabled = viewerImages.length < 2;
+  $('#nextImage').disabled = viewerImages.length < 2;
+}
+
+function moveViewerImage(direction) {
+  if (!viewerImages.length) return;
+  viewerIndex = (viewerIndex + direction + viewerImages.length) % viewerImages.length;
+  updateImageViewer();
+  $('#imageViewerDialog').scrollTop = 0;
+}
+
+$('#previousImage').addEventListener('click', () => moveViewerImage(-1));
+$('#nextImage').addEventListener('click', () => moveViewerImage(1));
+$('#closeImageViewer').addEventListener('click', () => $('#imageViewerDialog').close());
+$('#imageViewerDialog').addEventListener('click', event => {
+  if (event.target === $('#imageViewerDialog')) $('#imageViewerDialog').close();
+});
+$('#imageViewerDialog').addEventListener('keydown', event => {
+  if (event.key === 'ArrowLeft') moveViewerImage(-1);
+  if (event.key === 'ArrowRight') moveViewerImage(1);
+});
 
 function updateReadingImagePreview() {
   $('#readingImagePreviews').innerHTML = currentImages.map((image, index) => `<div class="reading-image-preview"><img src="${escapeHtml(image)}" alt="Pratonton gambar ${index + 1}"><button class="remove-image-button" data-remove-image="${index}" type="button" aria-label="Buang gambar ${index + 1}">×</button></div>`).join('');
@@ -267,6 +304,9 @@ $('#habitList').addEventListener('click', event => {
   } else if (action === 'down' && index < state.habits.length - 1) {
     [state.habits[index + 1], state.habits[index]] = [state.habits[index], state.habits[index + 1]];
   } else if (action === 'edit') { openHabitDialog(habit); return;
+  } else if (action === 'view-image') {
+    openImageViewer(habit, Number(button.dataset.imageIndex));
+    return;
   } else if (action === 'delete') {
     if (!confirm(`Padam amalan “${habit.name}”? Rekod lama amalan ini akan kekal tersimpan.`)) return;
     state.habits.splice(index, 1);
