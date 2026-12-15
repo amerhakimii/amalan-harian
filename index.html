@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ms">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#173d34">
+    <meta name="description" content="Jejak amalan harian anda dengan cara yang ringkas dan peribadi.">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" href="./icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./styles.css">
+    <title>Amalan Harian</title>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="Amalan Harian, halaman utama">
+          <span class="brand-mark" aria-hidden="true">✦</span>
+          <span>Amalan Harian</span>
+        </a>
+        <button class="icon-button" id="installButton" type="button" aria-label="Pasang app pada telefon" title="Pasang pada telefon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>
+        </button>
+      </header>
+
+      <main>
+        <section class="welcome" aria-labelledby="pageTitle">
+          <div>
+            <p class="eyebrow" id="todayLabel"></p>
+            <h1 id="pageTitle">Assalamualaikum</h1>
+            <p class="welcome-copy">Sedikit demi sedikit, istiqamah setiap hari.</p>
+          </div>
+          <div class="streak-chip" title="Hari berturut-turut dengan amalan">
+            <span aria-hidden="true">☼</span>
+            <span><strong id="streakCount">0</strong><small>hari</small></span>
+          </div>
+        </section>
+
+        <section class="daily-card" aria-labelledby="dailyTitle">
+          <div class="daily-topline">
+            <div>
+              <p class="eyebrow eyebrow-light">LANGKAH HARI INI</p>
+              <h2 id="dailyTitle">Amalan hari ini</h2>
+            </div>
+            <div class="daily-number"><strong id="doneCount">0</strong><span> / <span id="habitCount">0</span></span></div>
+          </div>
+          <div class="progress-track" role="progressbar" aria-label="Amalan selesai hari ini" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack">
+            <span id="progressFill"></span>
+          </div>
+          <p class="daily-note" id="dailyNote">Mulakan dengan satu amalan yang baik.</p>
+        </section>
+
+        <section class="section-heading">
+          <div>
+            <p class="eyebrow">RUTIN ANDA</p>
+            <h2>Senarai amalan</h2>
+          </div>
+          <button class="text-button" id="addHabitButton" type="button"><span aria-hidden="true">＋</span> Tambah</button>
+        </section>
+
+        <section id="habitList" class="habit-list" aria-live="polite" aria-label="Senarai amalan anda"></section>
+
+        <section class="section-heading history-heading">
+          <div>
+            <p class="eyebrow">KONSISTEN ITU INDAH</p>
+            <h2>Jejak 7 hari</h2>
+          </div>
+        </section>
+        <section class="week-card" id="weekCard" aria-label="Rekod amalan tujuh hari terakhir"></section>
+
+        <section class="settings-card" aria-labelledby="reminderTitle">
+          <div class="settings-icon" aria-hidden="true">◷</div>
+          <div class="settings-copy">
+            <h2 id="reminderTitle">Peringatan harian</h2>
+            <p>App akan mengingatkan anda pada waktu pilihan.</p>
+            <p class="reminder-note">Peringatan muncul apabila app dibuka. Benarkan notifikasi pada telefon anda.</p>
+          </div>
+          <label class="switch" aria-label="Aktifkan peringatan">
+            <input id="reminderToggle" type="checkbox">
+            <span class="switch-slider"></span>
+          </label>
+          <label class="time-field" for="reminderTime">Waktu peringatan
+            <input id="reminderTime" type="time" value="20:00">
+          </label>
+        </section>
+
+        <section class="privacy-row">
+          <span aria-hidden="true">◈</span>
+          <p>Amalan dan rekod anda disimpan dalam telefon ini sahaja.</p>
+          <button id="backupButton" class="subtle-button" type="button">Simpan salinan</button>
+        </section>
+      </main>
+      <footer>Semoga amalan kecil hari ini membawa ketenangan.</footer>
+    </div>
+
+    <dialog id="habitDialog" class="habit-dialog">
+      <form id="habitForm">
+        <div class="dialog-heading">
+          <div><p class="eyebrow">RUTIN ANDA</p><h2 id="dialogTitle">Amalan baharu</h2></div>
+          <button class="icon-button close-button" id="closeDialog" type="button" aria-label="Tutup">×</button>
+        </div>
+        <label class="form-label">Nama amalan
+          <input id="habitName" name="name" maxlength="60" required placeholder="Contoh: Baca surah Al-Mulk">
+        </label>
+        <div class="form-grid">
+          <label class="form-label">Jenis amalan
+            <select id="habitKind" name="kind">
+              <option value="counter">Kiraan</option>
+              <option value="reading">Bacaan</option>
+            </select>
+          </label>
+          <label class="form-label">Sasaran sehari
+            <input id="habitTarget" name="target" type="number" min="1" max="9999" value="33" required>
+          </label>
+        </div>
+        <label class="form-label" id="readingField">Teks bacaan <span class="optional">(pilihan)</span>
+          <textarea id="habitReading" name="reading" rows="5" placeholder="Tampal atau taip bacaan di sini"></textarea>
+        </label>
+        <div class="dialog-actions">
+          <button class="secondary-button" id="cancelDialog" type="button">Batal</button>
+          <button class="primary-button" type="submit">Simpan amalan</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="./app.js" defer></script>
+  </body>
+</html>
