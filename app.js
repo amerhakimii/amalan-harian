@@ -14,6 +14,13 @@ const starterHabits = [
   { id: 'istighfar', name: 'Istighfar', kind: 'counter', target: 33, reading: '' },
   { id: 'selawat', name: 'Selawat', kind: 'counter', target: 33, reading: '' }
 ];
+const SESSION_GROUPS = [
+  { id: 'any', label: 'Bila-bila masa' },
+  { id: 'morning', label: 'Pagi' },
+  { id: 'noon', label: 'Tengah hari' },
+  { id: 'afternoon', label: 'Petang' },
+  { id: 'night', label: 'Malam' }
+];
 
 function loadState() {
   try {
@@ -39,6 +46,9 @@ const todayKey = () => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 };
 const todayCounts = () => state.history[todayKey()] || {};
+const groupIdFor = habit => habit.session === 'custom' && habit.time ? `custom:${habit.time}` : SESSION_GROUPS.some(group => group.id === habit.session) ? habit.session : 'any';
+const groupLabelFor = groupId => groupId.startsWith('custom:') ? `Waktu ${groupId.slice(7)}` : SESSION_GROUPS.find(group => group.id === groupId)?.label || 'Bila-bila masa';
+const safeColor = value => /^#[0-9a-f]{6}$/i.test(value || '') ? value : '#6f9b7b';
 
 function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
 function escapeHtml(value) {
@@ -91,19 +101,34 @@ function renderHabits() {
     list.innerHTML = '<div class="empty-state">Senarai anda masih kosong. Tekan <strong>Tambah</strong> untuk cipta amalan pertama.</div>';
     return;
   }
-  list.innerHTML = state.habits.map((habit, index) => {
-    const count = Number(counts[habit.id]) || 0;
-    const done = count >= habit.target;
-    const icon = habit.kind === 'reading' ? '۞' : '◌';
-    const images = Array.isArray(habit.images) && habit.images.length ? habit.images : habit.image ? [habit.image] : [];
-    const imageMarkup = images.map((image, imageIndex) => `<button class="reading-image-open" data-action="view-image" data-id="${escapeHtml(habit.id)}" data-image-index="${imageIndex}" type="button" aria-label="Buka gambar ${imageIndex + 1} dengan paparan besar"><img class="reading-image" src="${escapeHtml(image)}" alt="Gambar bacaan ${imageIndex + 1}: ${escapeHtml(habit.name)}"></button>`).join('');
-    const textMarkup = habit.reading ? `<p class="reading-text">${escapeHtml(habit.reading)}</p>` : '';
-    const imageHint = images.length ? '<p class="image-viewer-hint">Tekan gambar untuk buka paparan besar.</p>' : '';
-    const reading = habit.kind === 'reading' && (habit.reading || images.length) ? `<button class="reading-toggle" data-action="reading" data-id="${escapeHtml(habit.id)}" type="button" aria-expanded="false">Buka bacaan <span aria-hidden="true">⌄</span></button><div class="reading-panel" data-reading="${escapeHtml(habit.id)}" hidden><div class="reading-image-list">${imageMarkup}</div>${imageHint}${textMarkup}</div>` : '';
-    return `<article class="habit-card${done ? ' is-done' : ''}" data-habit="${escapeHtml(habit.id)}">
-      <div class="habit-main"><div class="habit-icon" aria-hidden="true">${icon}</div><div class="habit-info"><h3 class="habit-title">${escapeHtml(habit.name)}</h3><p class="habit-meta">${habit.kind === 'reading' ? 'Bacaan' : 'Sasaran'} · ${habit.target} ${habit.kind === 'reading' ? 'kali' : 'kiraan'}</p>${reading}</div><div class="count-box"><strong>${count}</strong><span>/ ${habit.target}</span></div></div>
-      <div class="habit-actions"><button class="count-button" data-action="increment" data-id="${escapeHtml(habit.id)}" type="button">${done ? '✓ Selesai · tambah kiraan' : habit.kind === 'reading' ? '✓ Tandakan selesai' : '＋ Tambah kiraan'}</button><button class="small-action" data-action="decrement" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Undur kiraan" ${count === 0 ? 'disabled' : ''}>−</button><button class="small-action" data-action="up" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Naikkan susunan" ${index === 0 ? 'disabled' : ''}>↑</button><button class="small-action" data-action="down" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Turunkan susunan" ${index === state.habits.length - 1 ? 'disabled' : ''}>↓</button><button class="small-action" data-action="edit" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Edit amalan">✎</button><button class="small-action" data-action="delete" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Padam amalan">×</button></div>
-      </article>`;
+  const grouped = new Map();
+  for (const group of SESSION_GROUPS) grouped.set(group.id, []);
+  for (const habit of state.habits) {
+    const key = groupIdFor(habit);
+    if (!grouped.has(key)) grouped.set(key, []);
+    grouped.get(key).push(habit);
+  }
+  const orderedGroups = [
+    ...SESSION_GROUPS.map(group => [group.id, grouped.get(group.id)]),
+    ...Array.from(grouped.entries()).filter(([key]) => key.startsWith('custom:')).sort(([a], [b]) => a.localeCompare(b))
+  ].filter(([, habits]) => habits?.length);
+
+  list.innerHTML = orderedGroups.map(([key, habits]) => {
+    const cards = habits.map((habit, index) => {
+      const count = Number(counts[habit.id]) || 0;
+      const done = count >= habit.target;
+      const icon = habit.kind === 'reading' ? '۞' : '◌';
+      const images = Array.isArray(habit.images) && habit.images.length ? habit.images : habit.image ? [habit.image] : [];
+      const imageMarkup = images.map((image, imageIndex) => `<button class="reading-image-open" data-action="view-image" data-id="${escapeHtml(habit.id)}" data-image-index="${imageIndex}" type="button" aria-label="Buka gambar ${imageIndex + 1} dengan paparan besar"><img class="reading-image" src="${escapeHtml(image)}" alt="Gambar bacaan ${imageIndex + 1}: ${escapeHtml(habit.name)}"></button>`).join('');
+      const textMarkup = habit.reading ? `<p class="reading-text">${escapeHtml(habit.reading)}</p>` : '';
+      const imageHint = images.length ? '<p class="image-viewer-hint">Tekan gambar untuk buka paparan besar.</p>' : '';
+      const reading = habit.kind === 'reading' && (habit.reading || images.length) ? `<button class="reading-toggle" data-action="reading" data-id="${escapeHtml(habit.id)}" type="button" aria-expanded="false">Buka bacaan <span aria-hidden="true">⌄</span></button><div class="reading-panel" data-reading="${escapeHtml(habit.id)}" hidden><div class="reading-image-list">${imageMarkup}</div>${imageHint}${textMarkup}</div>` : '';
+      return `<article class="habit-card${done ? ' is-done' : ''}" data-habit="${escapeHtml(habit.id)}" style="--habit-color:${safeColor(habit.color)}">
+        <div class="habit-main"><div class="habit-icon" aria-hidden="true">${icon}</div><div class="habit-info"><h3 class="habit-title">${escapeHtml(habit.name)}</h3><p class="habit-meta">${habit.kind === 'reading' ? 'Bacaan' : 'Sasaran'} · ${habit.target} ${habit.kind === 'reading' ? 'kali' : 'kiraan'}</p>${reading}</div><div class="count-box"><strong>${count}</strong><span>/ ${habit.target}</span></div></div>
+        <div class="habit-actions"><button class="count-button" data-action="increment" data-id="${escapeHtml(habit.id)}" type="button">${done ? '✓ Selesai · tambah kiraan' : habit.kind === 'reading' ? '✓ Tandakan selesai' : '＋ Tambah kiraan'}</button><button class="small-action" data-action="decrement" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Undur kiraan" ${count === 0 ? 'disabled' : ''}>−</button><button class="small-action" data-action="up" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Naikkan susunan" ${index === 0 ? 'disabled' : ''}>↑</button><button class="small-action" data-action="down" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Turunkan susunan" ${index === habits.length - 1 ? 'disabled' : ''}>↓</button><button class="small-action" data-action="edit" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Edit amalan">✎</button><button class="small-action" data-action="delete" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Padam amalan">×</button></div>
+        </article>`;
+    }).join('');
+    return `<section class="habit-group"><div class="habit-group-heading"><h3>${escapeHtml(groupLabelFor(key))}</h3><span>${habits.length} amalan</span></div><div class="habit-group-list">${cards}</div></section>`;
   }).join('');
 }
 function renderWeek() {
@@ -135,10 +160,20 @@ function openHabitDialog(habit = null) {
   $('#habitName').value = habit?.name || '';
   $('#habitKind').value = habit?.kind || 'counter';
   $('#habitTarget').value = habit?.target || 33;
+  $('#habitSession').value = groupIdFor(habit || { session: 'any' }).startsWith('custom:') ? 'custom' : habit?.session || 'any';
+  $('#habitTime').value = habit?.time || '';
+  $('#habitColor').value = safeColor(habit?.color);
   $('#habitReading').value = habit?.reading || '';
+  updateCustomTimeField();
   updateReadingImagePreview();
   $('#habitDialog').showModal();
   $('#habitName').focus();
+}
+
+function updateCustomTimeField() {
+  const isCustom = $('#habitSession').value === 'custom';
+  $('#customTimeField').hidden = !isCustom;
+  $('#habitTime').required = isCustom;
 }
 
 function openImageViewer(habit, imageIndex) {
@@ -266,20 +301,24 @@ $('#habitKind').addEventListener('change', () => {
   if ($('#habitKind').value === 'reading' && Number($('#habitTarget').value) === 33) $('#habitTarget').value = 1;
   if ($('#habitKind').value === 'counter' && Number($('#habitTarget').value) === 1) $('#habitTarget').value = 33;
 });
+$('#habitSession').addEventListener('change', updateCustomTimeField);
 $('#habitForm').addEventListener('submit', event => {
   event.preventDefault();
   const name = $('#habitName').value.trim();
   const kind = $('#habitKind').value;
   const target = Math.max(1, Math.min(9999, Number($('#habitTarget').value) || 1));
+  const session = $('#habitSession').value;
+  const time = session === 'custom' ? $('#habitTime').value : '';
+  const color = safeColor($('#habitColor').value);
   const reading = $('#habitReading').value.trim();
   if (!name) return;
   if (editingId) {
     const habit = state.habits.find(item => item.id === editingId);
     delete habit.image;
-    Object.assign(habit, { name, kind, target, reading, images: [...currentImages] });
+    Object.assign(habit, { name, kind, target, reading, session, time, color, images: [...currentImages] });
   } else {
     const id = crypto.randomUUID ? crypto.randomUUID() : `habit-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-    state.habits.push({ id, name, kind, target, reading, images: [...currentImages] });
+    state.habits.push({ id, name, kind, target, reading, session, time, color, images: [...currentImages] });
   }
   saveState(); render(); $('#habitDialog').close();
   showToast(editingId ? 'Amalan dikemas kini.' : 'Amalan ditambah.');
@@ -299,10 +338,13 @@ $('#habitList').addEventListener('click', event => {
     const counts = ensureToday(); counts[id] = (Number(counts[id]) || 0) + 1;
   } else if (action === 'decrement') {
     const counts = ensureToday(); counts[id] = Math.max(0, (Number(counts[id]) || 0) - 1);
-  } else if (action === 'up' && index > 0) {
-    [state.habits[index - 1], state.habits[index]] = [state.habits[index], state.habits[index - 1]];
-  } else if (action === 'down' && index < state.habits.length - 1) {
-    [state.habits[index + 1], state.habits[index]] = [state.habits[index], state.habits[index + 1]];
+  } else if (action === 'up' || action === 'down') {
+    const groupedItems = state.habits.filter(item => groupIdFor(item) === groupIdFor(habit));
+    const groupIndex = groupedItems.findIndex(item => item.id === id);
+    const swapWith = action === 'up' ? groupIndex - 1 : groupIndex + 1;
+    if (swapWith < 0 || swapWith >= groupedItems.length) return;
+    const otherIndex = state.habits.findIndex(item => item.id === groupedItems[swapWith].id);
+    [state.habits[index], state.habits[otherIndex]] = [state.habits[otherIndex], state.habits[index]];
   } else if (action === 'edit') { openHabitDialog(habit); return;
   } else if (action === 'view-image') {
     openImageViewer(habit, Number(button.dataset.imageIndex));
