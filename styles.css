@@ -68,6 +68,8 @@ h1 { font-size: clamp(25px, 6vw, 31px); line-height: 1.15; margin: 0 0 7px; }
 .small-action:disabled { opacity: .35; cursor: default; }
 .reading-toggle { display: flex; align-items: center; gap: 5px; padding: 5px 1px; border: 0; background: transparent; color: var(--green-2); font-size: 11px; font-weight: 700; }
 .reading-panel { margin: 0 14px 14px; padding: 16px 14px; border-radius: 13px; background: #f6f5ef; color: #26372f; text-align: right; font: 500 23px/2 'Noto Naskh Arabic', serif; white-space: pre-line; direction: rtl; }
+.reading-image { display: block; width: 100%; max-height: 65vh; margin: 0 auto 10px; border-radius: 10px; object-fit: contain; }
+.reading-text { margin: 0; white-space: pre-wrap; }
 .empty-state { padding: 26px 20px; border: 1px dashed #d4dbd2; border-radius: 18px; color: var(--muted); text-align: center; background: rgba(255,255,255,.48); font-size: 13px; }
 .history-heading { margin-top: 34px; }
 .week-card { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; padding: 17px 10px 12px; border: 1px solid var(--line); border-radius: 18px; background: var(--paper); }
@@ -104,6 +106,13 @@ footer { padding: 26px 0 0; color: #a1a69d; text-align: center; font: 500 11px s
 .form-label textarea { resize: vertical; line-height: 1.6; }
 .form-grid { display: grid; grid-template-columns: 1.2fr .8fr; gap: 11px; }
 .optional { color: #9ba29a; font-weight: 400; }
+.image-paste-box { margin-top: -2px; padding: 13px; border: 1px dashed #ced8ce; border-radius: 13px; background: #f8f8f3; }
+.image-paste-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #59645e; font-size: 12px; font-weight: 600; }
+.paste-image-button, .remove-image-button { border: 1px solid #dce5dc; border-radius: 9px; padding: 8px 10px; background: white; color: var(--green-2); font-size: 11px; font-weight: 700; }
+.image-paste-hint { margin: 9px 0 0; color: #879088; font-size: 10px; line-height: 1.5; }
+.reading-image-preview { display: block; max-width: 100%; max-height: 230px; margin-top: 11px; border-radius: 10px; object-fit: contain; }
+.reading-image-preview[hidden], .remove-image-button[hidden] { display: none; }
+.remove-image-button { margin-top: 8px; color: #91645a; }
 .dialog-actions { display: flex; justify-content: end; gap: 9px; margin-top: 23px; }
 .primary-button, .secondary-button { min-height: 42px; padding: 0 15px; border-radius: 11px; font-size: 12px; font-weight: 700; }
 .primary-button { border: 0; background: var(--green); color: white; }
