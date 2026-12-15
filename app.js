@@ -27,9 +27,10 @@ function loadState() {
 
 let state = loadState();
 let editingId = null;
-let currentImage = '';
+let currentImages = [];
 let toastTimer;
 let deferredInstallPrompt = null;
+const MAX_READING_IMAGES = 8;
 const $ = selector => document.querySelector(selector);
 const todayKey = () => {
   const now = new Date();
@@ -92,9 +93,10 @@ function renderHabits() {
     const count = Number(counts[habit.id]) || 0;
     const done = count >= habit.target;
     const icon = habit.kind === 'reading' ? '۞' : '◌';
-    const imageMarkup = habit.image ? `<img class="reading-image" src="${escapeHtml(habit.image)}" alt="Gambar bacaan: ${escapeHtml(habit.name)}">` : '';
+    const images = Array.isArray(habit.images) && habit.images.length ? habit.images : habit.image ? [habit.image] : [];
+    const imageMarkup = images.map((image, imageIndex) => `<img class="reading-image" src="${escapeHtml(image)}" alt="Gambar bacaan ${imageIndex + 1}: ${escapeHtml(habit.name)}">`).join('');
     const textMarkup = habit.reading ? `<p class="reading-text">${escapeHtml(habit.reading)}</p>` : '';
-    const reading = habit.kind === 'reading' && (habit.reading || habit.image) ? `<button class="reading-toggle" data-action="reading" data-id="${escapeHtml(habit.id)}" type="button" aria-expanded="false">Buka bacaan <span aria-hidden="true">⌄</span></button><div class="reading-panel" data-reading="${escapeHtml(habit.id)}" hidden>${imageMarkup}${textMarkup}</div>` : '';
+    const reading = habit.kind === 'reading' && (habit.reading || images.length) ? `<button class="reading-toggle" data-action="reading" data-id="${escapeHtml(habit.id)}" type="button" aria-expanded="false">Buka bacaan <span aria-hidden="true">⌄</span></button><div class="reading-panel" data-reading="${escapeHtml(habit.id)}" hidden><div class="reading-image-list">${imageMarkup}</div>${textMarkup}</div>` : '';
     return `<article class="habit-card${done ? ' is-done' : ''}" data-habit="${escapeHtml(habit.id)}">
       <div class="habit-main"><div class="habit-icon" aria-hidden="true">${icon}</div><div class="habit-info"><h3 class="habit-title">${escapeHtml(habit.name)}</h3><p class="habit-meta">${habit.kind === 'reading' ? 'Bacaan' : 'Sasaran'} · ${habit.target} ${habit.kind === 'reading' ? 'kali' : 'kiraan'}</p>${reading}</div><div class="count-box"><strong>${count}</strong><span>/ ${habit.target}</span></div></div>
       <div class="habit-actions"><button class="count-button" data-action="increment" data-id="${escapeHtml(habit.id)}" type="button">${done ? '✓ Selesai · tambah kiraan' : habit.kind === 'reading' ? '✓ Tandakan selesai' : '＋ Tambah kiraan'}</button><button class="small-action" data-action="decrement" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Undur kiraan" ${count === 0 ? 'disabled' : ''}>−</button><button class="small-action" data-action="up" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Naikkan susunan" ${index === 0 ? 'disabled' : ''}>↑</button><button class="small-action" data-action="down" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Turunkan susunan" ${index === state.habits.length - 1 ? 'disabled' : ''}>↓</button><button class="small-action" data-action="edit" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Edit amalan">✎</button><button class="small-action" data-action="delete" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Padam amalan">×</button></div>
@@ -125,7 +127,7 @@ function ensureToday() {
 }
 function openHabitDialog(habit = null) {
   editingId = habit?.id || null;
-  currentImage = habit?.image || '';
+  currentImages = Array.isArray(habit?.images) ? [...habit.images] : habit?.image ? [habit.image] : [];
   $('#dialogTitle').textContent = habit ? 'Edit amalan' : 'Amalan baharu';
   $('#habitName').value = habit?.name || '';
   $('#habitKind').value = habit?.kind || 'counter';
@@ -137,39 +139,51 @@ function openHabitDialog(habit = null) {
 }
 
 function updateReadingImagePreview() {
-  const preview = $('#readingImagePreview');
-  preview.hidden = !currentImage;
-  if (currentImage) preview.src = currentImage;
-  else preview.removeAttribute('src');
-  $('#removeReadingImage').hidden = !currentImage;
-  $('#imagePasteHint').textContent = currentImage ? 'Gambar bacaan sudah ditambah. Anda boleh buang atau gantikan gambar ini.' : 'Salin gambar dahulu, kemudian tekan “Tampal gambar”. Anda juga boleh tampal terus pada ruang teks di atas.';
+  $('#readingImagePreviews').innerHTML = currentImages.map((image, index) => `<div class="reading-image-preview"><img src="${escapeHtml(image)}" alt="Pratonton gambar ${index + 1}"><button class="remove-image-button" data-remove-image="${index}" type="button" aria-label="Buang gambar ${index + 1}">×</button></div>`).join('');
+  $('#imagePasteHint').textContent = currentImages.length ? `${currentImages.length} daripada ${MAX_READING_IMAGES} gambar dipilih. Pilih lagi atau buang gambar yang tidak diperlukan.` : 'Pilih satu atau beberapa gambar dari galeri. Anda juga boleh tampal gambar dari clipboard.';
 }
 
 async function compressReadingImage(blob) {
-  if (!blob) return;
-  try {
-    if (!window.createImageBitmap) {
-      currentImage = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-      });
-    } else {
-      const bitmap = await createImageBitmap(blob);
-      const scale = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(bitmap.width * scale);
-      canvas.height = Math.round(bitmap.height * scale);
-      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      bitmap.close();
-      currentImage = canvas.toDataURL('image/jpeg', 0.82);
-    }
-    updateReadingImagePreview();
-    showToast('Gambar bacaan ditambah.');
-  } catch {
-    showToast('Gambar ini tidak dapat dibaca. Cuba salin gambar lain.');
+  if (!blob) return null;
+  if (!window.createImageBitmap) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
   }
+  const bitmap = await createImageBitmap(blob);
+  const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas.toDataURL('image/jpeg', 0.76);
+}
+
+async function addReadingImages(files) {
+  const available = MAX_READING_IMAGES - currentImages.length;
+  if (available <= 0) {
+    showToast(`Maksimum ${MAX_READING_IMAGES} gambar bagi satu amalan.`);
+    return;
+  }
+  const selected = Array.from(files).slice(0, available);
+  let added = 0;
+  for (const file of selected) {
+    try {
+      const image = await compressReadingImage(file);
+      if (image) { currentImages.push(image); added += 1; }
+    } catch { /* Continue with the remaining selected images. */ }
+  }
+  updateReadingImagePreview();
+  if (added) showToast(`${added} gambar ditambah.`);
+  else showToast('Gambar tidak dapat dibaca. Cuba pilih gambar lain.');
+  if (files.length > available) showToast(`Maksimum ${MAX_READING_IMAGES} gambar. ${added} gambar ditambah.`);
 }
 
 async function pasteReadingImage() {
@@ -182,7 +196,7 @@ async function pasteReadingImage() {
     for (const item of items) {
       const imageType = item.types.find(type => type.startsWith('image/'));
       if (imageType) {
-        await compressReadingImage(await item.getType(imageType));
+        await addReadingImages([await item.getType(imageType)]);
         return;
       }
     }
@@ -193,15 +207,22 @@ async function pasteReadingImage() {
 }
 
 $('#pasteImageButton').addEventListener('click', pasteReadingImage);
-$('#removeReadingImage').addEventListener('click', () => {
-  currentImage = '';
+$('#chooseReadingImages').addEventListener('click', () => $('#readingImageFiles').click());
+$('#readingImageFiles').addEventListener('change', async event => {
+  await addReadingImages(event.target.files);
+  event.target.value = '';
+});
+$('#readingImagePreviews').addEventListener('click', event => {
+  const button = event.target.closest('[data-remove-image]');
+  if (!button) return;
+  currentImages.splice(Number(button.dataset.removeImage), 1);
   updateReadingImagePreview();
 });
 $('#habitReading').addEventListener('paste', event => {
   const imageItem = Array.from(event.clipboardData?.items || []).find(item => item.type.startsWith('image/'));
   if (!imageItem) return;
   event.preventDefault();
-  compressReadingImage(imageItem.getAsFile());
+  addReadingImages([imageItem.getAsFile()]);
 });
 
 $('#habitKind').addEventListener('change', () => {
@@ -217,10 +238,11 @@ $('#habitForm').addEventListener('submit', event => {
   if (!name) return;
   if (editingId) {
     const habit = state.habits.find(item => item.id === editingId);
-    Object.assign(habit, { name, kind, target, reading, image: currentImage });
+    delete habit.image;
+    Object.assign(habit, { name, kind, target, reading, images: [...currentImages] });
   } else {
     const id = crypto.randomUUID ? crypto.randomUUID() : `habit-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-    state.habits.push({ id, name, kind, target, reading, image: currentImage });
+    state.habits.push({ id, name, kind, target, reading, images: [...currentImages] });
   }
   saveState(); render(); $('#habitDialog').close();
   showToast(editingId ? 'Amalan dikemas kini.' : 'Amalan ditambah.');
