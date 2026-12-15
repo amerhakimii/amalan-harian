@@ -1,0 +1,237 @@
+const STORAGE_KEY = 'amalan-harian-v1';
+const fatiha = [
+  'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+  'الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ',
+  'الرَّحْمَٰنِ الرَّحِيمِ',
+  'مَالِكِ يَوْمِ الدِّينِ',
+  'إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ',
+  'اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ',
+  'صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ'
+].join('\n');
+
+const starterHabits = [
+  { id: 'fatihah', name: 'Surah Al-Fatihah', kind: 'reading', target: 1, reading: fatiha },
+  { id: 'istighfar', name: 'Istighfar', kind: 'counter', target: 33, reading: '' },
+  { id: 'selawat', name: 'Selawat', kind: 'counter', target: 33, reading: '' }
+];
+
+function loadState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (saved && Array.isArray(saved.habits) && saved.history && typeof saved.history === 'object') {
+      return { habits: saved.habits, history: saved.history, reminder: saved.reminder || { enabled: false, time: '20:00' } };
+    }
+  } catch (error) { console.warn('Rekod app tidak dapat dibaca.', error); }
+  return { habits: starterHabits.map(habit => ({ ...habit })), history: {}, reminder: { enabled: false, time: '20:00' } };
+}
+
+let state = loadState();
+let editingId = null;
+let toastTimer;
+let deferredInstallPrompt = null;
+const $ = selector => document.querySelector(selector);
+const todayKey = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
+const todayCounts = () => state.history[todayKey()] || {};
+
+function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+}
+function showToast(message) {
+  const toast = $('#toast');
+  toast.textContent = message;
+  toast.classList.add('is-visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 2600);
+}
+function dateAtOffset(offset) {
+  const date = new Date();
+  date.setHours(12, 0, 0, 0);
+  date.setDate(date.getDate() + offset);
+  return date;
+}
+function dateKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+function completedForDay(key) {
+  const counts = state.history[key] || {};
+  return state.habits.filter(habit => (counts[habit.id] || 0) >= habit.target).length;
+}
+function currentStreak() {
+  let offset = completedForDay(todayKey()) > 0 ? 0 : -1;
+  let streak = 0;
+  while (completedForDay(dateKey(dateAtOffset(offset))) > 0) { streak += 1; offset -= 1; }
+  return streak;
+}
+function renderHeader() {
+  $('#todayLabel').textContent = new Intl.DateTimeFormat('ms-MY', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+  $('#streakCount').textContent = currentStreak();
+}
+function renderSummary() {
+  const completed = completedForDay(todayKey());
+  const total = state.habits.length;
+  const percent = total ? Math.round(completed / total * 100) : 0;
+  $('#doneCount').textContent = completed;
+  $('#habitCount').textContent = total;
+  $('#progressFill').style.width = `${percent}%`;
+  $('#progressTrack').setAttribute('aria-valuenow', String(percent));
+  $('#dailyNote').textContent = total === 0 ? 'Tambah amalan pertama anda untuk bermula.' : completed === total ? 'Alhamdulillah, semua amalan hari ini selesai.' : completed > 0 ? 'Bagus, teruskan langkah kecil anda.' : 'Mulakan dengan satu amalan yang baik.';
+}
+function renderHabits() {
+  const list = $('#habitList');
+  const counts = todayCounts();
+  if (!state.habits.length) {
+    list.innerHTML = '<div class="empty-state">Senarai anda masih kosong. Tekan <strong>Tambah</strong> untuk cipta amalan pertama.</div>';
+    return;
+  }
+  list.innerHTML = state.habits.map((habit, index) => {
+    const count = Number(counts[habit.id]) || 0;
+    const done = count >= habit.target;
+    const icon = habit.kind === 'reading' ? '۞' : '◌';
+    const reading = habit.kind === 'reading' && habit.reading ? `<button class="reading-toggle" data-action="reading" data-id="${escapeHtml(habit.id)}" type="button" aria-expanded="false">Buka bacaan <span aria-hidden="true">⌄</span></button><div class="reading-panel" data-reading="${escapeHtml(habit.id)}" hidden>${escapeHtml(habit.reading)}</div>` : '';
+    return `<article class="habit-card${done ? ' is-done' : ''}" data-habit="${escapeHtml(habit.id)}">
+      <div class="habit-main"><div class="habit-icon" aria-hidden="true">${icon}</div><div class="habit-info"><h3 class="habit-title">${escapeHtml(habit.name)}</h3><p class="habit-meta">${habit.kind === 'reading' ? 'Bacaan' : 'Sasaran'} · ${habit.target} ${habit.kind === 'reading' ? 'kali' : 'kiraan'}</p>${reading}</div><div class="count-box"><strong>${count}</strong><span>/ ${habit.target}</span></div></div>
+      <div class="habit-actions"><button class="count-button" data-action="increment" data-id="${escapeHtml(habit.id)}" type="button">${done ? '✓ Selesai · tambah kiraan' : habit.kind === 'reading' ? '✓ Tandakan selesai' : '＋ Tambah kiraan'}</button><button class="small-action" data-action="decrement" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Undur kiraan" ${count === 0 ? 'disabled' : ''}>−</button><button class="small-action" data-action="up" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Naikkan susunan" ${index === 0 ? 'disabled' : ''}>↑</button><button class="small-action" data-action="down" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Turunkan susunan" ${index === state.habits.length - 1 ? 'disabled' : ''}>↓</button><button class="small-action" data-action="edit" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Edit amalan">✎</button><button class="small-action" data-action="delete" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Padam amalan">×</button></div>
+      </article>`;
+  }).join('');
+}
+function renderWeek() {
+  const card = $('#weekCard');
+  const days = Array.from({ length: 7 }, (_, index) => dateAtOffset(index - 6));
+  const maximum = Math.max(1, ...days.map(date => completedForDay(dateKey(date))));
+  card.innerHTML = days.map(date => {
+    const key = dateKey(date);
+    const value = completedForDay(key);
+    const height = value ? Math.max(9, Math.round(value / maximum * 100)) : 4;
+    const isToday = key === todayKey();
+    return `<div class="day-column${isToday ? ' today' : ''}" aria-label="${escapeHtml(new Intl.DateTimeFormat('ms-MY', { day: 'numeric', month: 'short' }).format(date))}: ${value} amalan selesai"><span>${new Intl.DateTimeFormat('ms-MY', { weekday: 'narrow' }).format(date)}</span><div class="day-bar-wrap"><div class="day-bar" style="height:${height}%"></div></div><span class="day-value">${value}</span></div>`;
+  }).join('');
+}
+function render() {
+  renderHeader(); renderSummary(); renderHabits(); renderWeek();
+  $('#reminderToggle').checked = Boolean(state.reminder.enabled);
+  $('#reminderTime').value = state.reminder.time || '20:00';
+}
+function ensureToday() {
+  const key = todayKey();
+  if (!state.history[key]) state.history[key] = {};
+  return state.history[key];
+}
+function openHabitDialog(habit = null) {
+  editingId = habit?.id || null;
+  $('#dialogTitle').textContent = habit ? 'Edit amalan' : 'Amalan baharu';
+  $('#habitName').value = habit?.name || '';
+  $('#habitKind').value = habit?.kind || 'counter';
+  $('#habitTarget').value = habit?.target || 33;
+  $('#habitReading').value = habit?.reading || '';
+  $('#habitDialog').showModal();
+  $('#habitName').focus();
+}
+
+$('#habitKind').addEventListener('change', () => {
+  if ($('#habitKind').value === 'reading' && Number($('#habitTarget').value) === 33) $('#habitTarget').value = 1;
+  if ($('#habitKind').value === 'counter' && Number($('#habitTarget').value) === 1) $('#habitTarget').value = 33;
+});
+$('#habitForm').addEventListener('submit', event => {
+  event.preventDefault();
+  const name = $('#habitName').value.trim();
+  const kind = $('#habitKind').value;
+  const target = Math.max(1, Math.min(9999, Number($('#habitTarget').value) || 1));
+  const reading = $('#habitReading').value.trim();
+  if (!name) return;
+  if (editingId) {
+    const habit = state.habits.find(item => item.id === editingId);
+    Object.assign(habit, { name, kind, target, reading });
+  } else {
+    const id = crypto.randomUUID ? crypto.randomUUID() : `habit-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    state.habits.push({ id, name, kind, target, reading });
+  }
+  saveState(); render(); $('#habitDialog').close();
+  showToast(editingId ? 'Amalan dikemas kini.' : 'Amalan ditambah.');
+});
+$('#addHabitButton').addEventListener('click', () => openHabitDialog());
+$('#cancelDialog').addEventListener('click', () => $('#habitDialog').close());
+$('#closeDialog').addEventListener('click', () => $('#habitDialog').close());
+
+$('#habitList').addEventListener('click', event => {
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+  const { action, id } = button.dataset;
+  const index = state.habits.findIndex(habit => habit.id === id);
+  if (index < 0) return;
+  const habit = state.habits[index];
+  if (action === 'increment') {
+    const counts = ensureToday(); counts[id] = (Number(counts[id]) || 0) + 1;
+  } else if (action === 'decrement') {
+    const counts = ensureToday(); counts[id] = Math.max(0, (Number(counts[id]) || 0) - 1);
+  } else if (action === 'up' && index > 0) {
+    [state.habits[index - 1], state.habits[index]] = [state.habits[index], state.habits[index - 1]];
+  } else if (action === 'down' && index < state.habits.length - 1) {
+    [state.habits[index + 1], state.habits[index]] = [state.habits[index], state.habits[index + 1]];
+  } else if (action === 'edit') { openHabitDialog(habit); return;
+  } else if (action === 'delete') {
+    if (!confirm(`Padam amalan “${habit.name}”? Rekod lama amalan ini akan kekal tersimpan.`)) return;
+    state.habits.splice(index, 1);
+  } else if (action === 'reading') {
+    const panel = $('#habitList').querySelector(`[data-reading="${CSS.escape(id)}"]`);
+    const isOpen = !panel.hidden; panel.hidden = isOpen;
+    button.setAttribute('aria-expanded', String(!isOpen));
+    button.innerHTML = isOpen ? 'Buka bacaan <span aria-hidden="true">⌄</span>' : 'Tutup bacaan <span aria-hidden="true">⌃</span>';
+    return;
+  }
+  saveState(); render();
+});
+
+$('#reminderTime').addEventListener('change', () => {
+  state.reminder.time = $('#reminderTime').value || '20:00'; saveState(); showToast('Waktu peringatan disimpan.');
+});
+$('#reminderToggle').addEventListener('change', async () => {
+  if ($('#reminderToggle').checked) {
+    if (!('Notification' in window)) { $('#reminderToggle').checked = false; showToast('Pelayar ini belum menyokong notifikasi.'); return; }
+    const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+    if (permission !== 'granted') { $('#reminderToggle').checked = false; showToast('Benarkan notifikasi dalam tetapan pelayar untuk mengaktifkan peringatan.'); return; }
+  }
+  state.reminder.enabled = $('#reminderToggle').checked;
+  state.reminder.time = $('#reminderTime').value || '20:00'; saveState();
+  showToast(state.reminder.enabled ? `Peringatan diaktifkan pada ${state.reminder.time}.` : 'Peringatan dimatikan.');
+});
+
+let notifiedDate = localStorage.getItem(`${STORAGE_KEY}-reminder-sent`);
+async function checkReminder() {
+  if (!state.reminder.enabled || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const now = new Date();
+  const key = todayKey();
+  const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  if (time < state.reminder.time || notifiedDate === key) return;
+  notifiedDate = key;
+  localStorage.setItem(`${STORAGE_KEY}-reminder-sent`, key);
+  const title = 'Masa untuk Amalan Harian';
+  const options = { body: 'Luangkan seketika untuk amalan anda hari ini.', icon: './icon.svg', badge: './icon.svg', tag: 'amalan-harian-reminder' };
+  try {
+    const registration = await navigator.serviceWorker?.ready;
+    if (registration?.showNotification) await registration.showNotification(title, options);
+    else new Notification(title, options);
+  } catch { showToast('Masa untuk amalan anda hari ini.'); }
+}
+
+$('#backupButton').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify({ ...state, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a'); link.href = url; link.download = `amalan-harian-${todayKey()}.json`; link.click();
+  URL.revokeObjectURL(url); showToast('Salinan rekod dimuat turun.');
+});
+$('#installButton').addEventListener('click', async () => {
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt(); await deferredInstallPrompt.userChoice; deferredInstallPrompt = null; $('#installButton').hidden = true;
+  } else showToast('Safari: tekan Kongsi → Add to Home Screen. Android: buka menu ⋮ → Install app.');
+});
+window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); deferredInstallPrompt = event; });
+window.addEventListener('appinstalled', () => { deferredInstallPrompt = null; $('#installButton').hidden = true; });
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(error => console.warn('App luar talian tidak tersedia.', error)));
+}
+render();
+setInterval(checkReminder, 30_000);
