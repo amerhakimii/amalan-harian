@@ -128,6 +128,16 @@
       </form>
     </dialog>
 
+    <dialog id="imageViewerDialog" class="image-viewer" aria-label="Paparan gambar bacaan">
+      <div class="image-viewer-toolbar">
+        <button id="previousImage" class="viewer-button" type="button" aria-label="Gambar sebelumnya">‹</button>
+        <span id="imageViewerCount" class="image-viewer-count">1 / 1</span>
+        <button id="nextImage" class="viewer-button" type="button" aria-label="Gambar seterusnya">›</button>
+        <button id="closeImageViewer" class="viewer-button viewer-close" type="button" aria-label="Tutup paparan">×</button>
+      </div>
+      <img id="viewerImage" class="viewer-image" alt="">
+    </dialog>
+
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="./app.js" defer></script>
   </body>
