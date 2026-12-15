@@ -7,10 +7,11 @@ App web ringkas untuk menyusun rutin amalan, membaca teks pilihan, mengira ulang
 ## Cara guna
 
 1. Buka app dan gunakan **Tambah** untuk cipta, edit, padam atau susun amalan.
-2. Tekan butang pada kad untuk mengira ulangan atau menandakan bacaan selesai.
-3. Rekod harian, rutin dan tetapan disimpan secara setempat dalam pelayar telefon.
-4. Tekan **Simpan salinan** untuk memuat turun fail JSON sandaran.
-5. Aktifkan **Peringatan harian** dan benarkan notifikasi dalam pelayar.
+2. Untuk bacaan, tampal imej daripada clipboard dengan butang **Tampal gambar**; teks bacaan juga boleh ditaip atau ditampal.
+3. Tekan butang pada kad untuk mengira ulangan atau menandakan bacaan selesai.
+4. Rekod harian, rutin dan tetapan disimpan secara setempat dalam pelayar telefon.
+5. Tekan **Simpan salinan** untuk memuat turun fail JSON sandaran.
+6. Aktifkan **Peringatan harian** dan benarkan notifikasi dalam pelayar.
 
 ## Pasang di telefon
 
@@ -32,4 +33,3 @@ Pelayar web tidak boleh menjadualkan notifikasi setempat yang boleh diharap apab
 ## Privasi
 
 Tiada akaun atau pelayan digunakan. Data amalan kekal dalam storan pelayar pada peranti. Kosongkan data pelayar hanya selepas memuat turun salinan jika anda mahu menyimpan rekod.
-
