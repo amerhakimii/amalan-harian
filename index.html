@@ -115,6 +115,12 @@
         <label class="form-label" id="readingField">Teks bacaan <span class="optional">(pilihan)</span>
           <textarea id="habitReading" name="reading" rows="5" placeholder="Tampal atau taip bacaan di sini"></textarea>
         </label>
+        <div class="image-paste-box">
+          <div class="image-paste-heading"><span>Gambar bacaan <span class="optional">(pilihan)</span></span><button class="paste-image-button" id="pasteImageButton" type="button">▧ Tampal gambar</button></div>
+          <img id="readingImagePreview" class="reading-image-preview" alt="Pratonton gambar bacaan" hidden>
+          <p class="image-paste-hint" id="imagePasteHint">Salin gambar dahulu, kemudian tekan “Tampal gambar”. Anda juga boleh tampal terus pada ruang teks di atas.</p>
+          <button class="remove-image-button" id="removeReadingImage" type="button" hidden>Buang gambar</button>
+        </div>
         <div class="dialog-actions">
           <button class="secondary-button" id="cancelDialog" type="button">Batal</button>
           <button class="primary-button" type="submit">Simpan amalan</button>
