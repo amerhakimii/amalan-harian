@@ -27,6 +27,7 @@ function loadState() {
 
 let state = loadState();
 let editingId = null;
+let currentImage = '';
 let toastTimer;
 let deferredInstallPrompt = null;
 const $ = selector => document.querySelector(selector);
@@ -91,7 +92,9 @@ function renderHabits() {
     const count = Number(counts[habit.id]) || 0;
     const done = count >= habit.target;
     const icon = habit.kind === 'reading' ? '۞' : '◌';
-    const reading = habit.kind === 'reading' && habit.reading ? `<button class="reading-toggle" data-action="reading" data-id="${escapeHtml(habit.id)}" type="button" aria-expanded="false">Buka bacaan <span aria-hidden="true">⌄</span></button><div class="reading-panel" data-reading="${escapeHtml(habit.id)}" hidden>${escapeHtml(habit.reading)}</div>` : '';
+    const imageMarkup = habit.image ? `<img class="reading-image" src="${escapeHtml(habit.image)}" alt="Gambar bacaan: ${escapeHtml(habit.name)}">` : '';
+    const textMarkup = habit.reading ? `<p class="reading-text">${escapeHtml(habit.reading)}</p>` : '';
+    const reading = habit.kind === 'reading' && (habit.reading || habit.image) ? `<button class="reading-toggle" data-action="reading" data-id="${escapeHtml(habit.id)}" type="button" aria-expanded="false">Buka bacaan <span aria-hidden="true">⌄</span></button><div class="reading-panel" data-reading="${escapeHtml(habit.id)}" hidden>${imageMarkup}${textMarkup}</div>` : '';
     return `<article class="habit-card${done ? ' is-done' : ''}" data-habit="${escapeHtml(habit.id)}">
       <div class="habit-main"><div class="habit-icon" aria-hidden="true">${icon}</div><div class="habit-info"><h3 class="habit-title">${escapeHtml(habit.name)}</h3><p class="habit-meta">${habit.kind === 'reading' ? 'Bacaan' : 'Sasaran'} · ${habit.target} ${habit.kind === 'reading' ? 'kali' : 'kiraan'}</p>${reading}</div><div class="count-box"><strong>${count}</strong><span>/ ${habit.target}</span></div></div>
       <div class="habit-actions"><button class="count-button" data-action="increment" data-id="${escapeHtml(habit.id)}" type="button">${done ? '✓ Selesai · tambah kiraan' : habit.kind === 'reading' ? '✓ Tandakan selesai' : '＋ Tambah kiraan'}</button><button class="small-action" data-action="decrement" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Undur kiraan" ${count === 0 ? 'disabled' : ''}>−</button><button class="small-action" data-action="up" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Naikkan susunan" ${index === 0 ? 'disabled' : ''}>↑</button><button class="small-action" data-action="down" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Turunkan susunan" ${index === state.habits.length - 1 ? 'disabled' : ''}>↓</button><button class="small-action" data-action="edit" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Edit amalan">✎</button><button class="small-action" data-action="delete" data-id="${escapeHtml(habit.id)}" type="button" aria-label="Padam amalan">×</button></div>
@@ -122,14 +125,84 @@ function ensureToday() {
 }
 function openHabitDialog(habit = null) {
   editingId = habit?.id || null;
+  currentImage = habit?.image || '';
   $('#dialogTitle').textContent = habit ? 'Edit amalan' : 'Amalan baharu';
   $('#habitName').value = habit?.name || '';
   $('#habitKind').value = habit?.kind || 'counter';
   $('#habitTarget').value = habit?.target || 33;
   $('#habitReading').value = habit?.reading || '';
+  updateReadingImagePreview();
   $('#habitDialog').showModal();
   $('#habitName').focus();
 }
+
+function updateReadingImagePreview() {
+  const preview = $('#readingImagePreview');
+  preview.hidden = !currentImage;
+  if (currentImage) preview.src = currentImage;
+  else preview.removeAttribute('src');
+  $('#removeReadingImage').hidden = !currentImage;
+  $('#imagePasteHint').textContent = currentImage ? 'Gambar bacaan sudah ditambah. Anda boleh buang atau gantikan gambar ini.' : 'Salin gambar dahulu, kemudian tekan “Tampal gambar”. Anda juga boleh tampal terus pada ruang teks di atas.';
+}
+
+async function compressReadingImage(blob) {
+  if (!blob) return;
+  try {
+    if (!window.createImageBitmap) {
+      currentImage = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    } else {
+      const bitmap = await createImageBitmap(blob);
+      const scale = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      currentImage = canvas.toDataURL('image/jpeg', 0.82);
+    }
+    updateReadingImagePreview();
+    showToast('Gambar bacaan ditambah.');
+  } catch {
+    showToast('Gambar ini tidak dapat dibaca. Cuba salin gambar lain.');
+  }
+}
+
+async function pasteReadingImage() {
+  try {
+    if (!navigator.clipboard?.read) {
+      showToast('Pelayar ini belum menyokong tampal gambar. Tampal imej pada ruang teks jika boleh.');
+      return;
+    }
+    const items = await navigator.clipboard.read();
+    for (const item of items) {
+      const imageType = item.types.find(type => type.startsWith('image/'));
+      if (imageType) {
+        await compressReadingImage(await item.getType(imageType));
+        return;
+      }
+    }
+    showToast('Clipboard belum ada gambar. Salin gambar dahulu, kemudian cuba lagi.');
+  } catch {
+    showToast('Akses clipboard tidak dibenarkan. Cuba tampal gambar pada ruang teks di atas.');
+  }
+}
+
+$('#pasteImageButton').addEventListener('click', pasteReadingImage);
+$('#removeReadingImage').addEventListener('click', () => {
+  currentImage = '';
+  updateReadingImagePreview();
+});
+$('#habitReading').addEventListener('paste', event => {
+  const imageItem = Array.from(event.clipboardData?.items || []).find(item => item.type.startsWith('image/'));
+  if (!imageItem) return;
+  event.preventDefault();
+  compressReadingImage(imageItem.getAsFile());
+});
 
 $('#habitKind').addEventListener('change', () => {
   if ($('#habitKind').value === 'reading' && Number($('#habitTarget').value) === 33) $('#habitTarget').value = 1;
@@ -144,10 +217,10 @@ $('#habitForm').addEventListener('submit', event => {
   if (!name) return;
   if (editingId) {
     const habit = state.habits.find(item => item.id === editingId);
-    Object.assign(habit, { name, kind, target, reading });
+    Object.assign(habit, { name, kind, target, reading, image: currentImage });
   } else {
     const id = crypto.randomUUID ? crypto.randomUUID() : `habit-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-    state.habits.push({ id, name, kind, target, reading });
+    state.habits.push({ id, name, kind, target, reading, image: currentImage });
   }
   saveState(); render(); $('#habitDialog').close();
   showToast(editingId ? 'Amalan dikemas kini.' : 'Amalan ditambah.');
