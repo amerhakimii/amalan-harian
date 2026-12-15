@@ -7,11 +7,12 @@ App web ringkas untuk menyusun rutin amalan, membaca teks pilihan, mengira ulang
 ## Cara guna
 
 1. Buka app dan gunakan **Tambah** untuk cipta, edit, padam atau susun amalan.
-2. Untuk bacaan, pilih beberapa imej dari galeri dengan **Pilih dari galeri**, atau tampal imej daripada clipboard. Tekan gambar pada kad untuk membukanya besar; gunakan anak panah untuk bergerak antara gambar. Teks bacaan juga boleh ditaip atau ditampal.
-3. Tekan butang pada kad untuk mengira ulangan atau menandakan bacaan selesai.
-4. Rekod harian, rutin dan tetapan disimpan secara setempat dalam pelayar telefon.
-5. Tekan **Simpan salinan** untuk memuat turun fail JSON sandaran.
-6. Aktifkan **Peringatan harian** dan benarkan notifikasi dalam pelayar.
+2. Pilih kategori masa (pagi, tengah hari, petang, malam atau waktu tertentu) dan warna untuk bezakan amalan.
+3. Untuk bacaan, pilih beberapa imej dari galeri dengan **Pilih dari galeri**, atau tampal imej daripada clipboard. Gambar boleh dibuka dalam paparan skrin penuh. Teks bacaan juga boleh ditaip atau ditampal.
+4. Tekan butang pada kad untuk mengira ulangan atau menandakan bacaan selesai.
+5. Rekod harian, rutin dan tetapan disimpan secara setempat dalam pelayar telefon.
+6. Tekan **Simpan salinan** untuk memuat turun fail JSON sandaran.
+7. Aktifkan **Peringatan harian** dan benarkan notifikasi dalam pelayar.
 
 ## Pasang di telefon
 
